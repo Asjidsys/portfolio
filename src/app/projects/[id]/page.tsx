@@ -11,6 +11,7 @@ import { ScrollAnimationWrapper } from '@/components/shared/ScrollAnimationWrapp
 import { ProjectCarousel } from '@/components/shared/ProjectCarousel';
 import { readDb } from '@/lib/db';
 import type { Metadata } from 'next';
+import type { Project } from '@/data/constants';
 
 interface ProjectDetailPageProps {
     params: { id: string };

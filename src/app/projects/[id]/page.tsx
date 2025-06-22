@@ -1,6 +1,5 @@
 
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Container } from '@/components/shared/Container';
 import { Button } from '@/components/ui/button';
@@ -9,16 +8,9 @@ import { ArrowLeft, ExternalLink, Github } from 'lucide-react';
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
 import { ScrollAnimationWrapper } from '@/components/shared/ScrollAnimationWrapper';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel-client"; // Using a client-side version
+import { ProjectCarousel } from '@/components/shared/ProjectCarousel';
 import { readDb } from '@/lib/db';
 import type { Metadata } from 'next';
-import type { Project } from '@/data/constants';
 
 interface ProjectDetailPageProps {
     params: { id: string };
@@ -55,82 +47,6 @@ export async function generateMetadata({ params }: ProjectDetailPageProps): Prom
   };
 }
 
-// Client component to handle carousel interactions
-function ProjectCarousel({ project }: { project: Project }) {
-  const [currentImage, setCurrentImage] = useState(1);
-  const [totalImages, setTotalImages] = useState(project.images?.length || 0);
-
-  const handleSetApi = (api: any) => {
-    if (!api) return;
-    setTotalImages(api.scrollSnapList().length);
-    setCurrentImage(api.selectedScrollSnap() + 1);
-    api.on("select", () => {
-      setCurrentImage(api.selectedScrollSnap() + 1);
-    });
-    api.on("reInit", () => {
-      setTotalImages(api.scrollSnapList().length);
-      setCurrentImage(api.selectedScrollSnap() + 1);
-    });
-  };
-  
-  const hasMultipleImages = project.images && project.images.length > 1;
-
-  if (!project.images || project.images.length === 0) {
-     return (
-        <div className="relative w-full aspect-video rounded-md overflow-hidden mb-8 shadow-lg bg-muted max-w-2xl mx-auto flex items-center justify-center">
-            <p className="text-muted-foreground">No images available for this project.</p>
-        </div>
-      );
-  }
-
-  return (
-    <div className="mb-4 shadow-lg rounded-md overflow-hidden max-w-4xl mx-auto">
-      <Carousel
-        className="w-full"
-        opts={{ loop: hasMultipleImages }}
-        setApi={handleSetApi}
-      >
-        <CarouselContent>
-          {project.images.map((image) => (
-            <CarouselItem key={image.id}>
-              <div className="relative w-full aspect-video bg-muted/30 rounded-md">
-                <Image
-                  src={image.url}
-                  alt={`${project.title} - Image for ${image.id}`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 80vw, 60vw"
-                  className="object-contain rounded-md"
-                  data-ai-hint={image.hint || 'project image detail'}
-                  priority={image.id === project.images[0].id}
-                />
-              </div>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        {hasMultipleImages && (
-          <>
-            <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
-            <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
-          </>
-        )}
-      </Carousel>
-      {hasMultipleImages && (
-        <div className="text-center mt-3 text-sm text-muted-foreground">
-          <p>Image {currentImage} of {totalImages}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Since Carousel needs to be a client component, we need a wrapper
-"use client";
-import { useState, useEffect } from 'react';
-function ProjectDetailClientWrapper({ project }: { project: Project }) {
-    return <ProjectCarousel project={project} />;
-}
-
-
 export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
   const db = await readDb();
   const project = db.projects.find(p => p.id === params.id);
@@ -161,7 +77,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             </ScrollAnimationWrapper>
 
             <ScrollAnimationWrapper animationClassName="animate-fade-in-up" delay="200ms">
-                <ProjectDetailClientWrapper project={project} />
+                <ProjectCarousel project={project} />
             </ScrollAnimationWrapper>
 
             <ScrollAnimationWrapper animationClassName="animate-fade-in-up" delay="300ms">

@@ -86,17 +86,35 @@ function AboutEditor() {
     setAboutContent(prev => ({ ...prev, imageHint: value }));
   };
 
-  const handleImageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAboutContent(prev => ({...prev, imageUrl: reader.result as string }));
-        toast({ title: "Image Preview Ready", description: "About me image updated." });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    toast({ title: "Uploading...", description: "Please wait while your image is uploaded." });
+
+    try {
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            setAboutContent(prev => ({ ...prev, imageUrl: result.url }));
+            toast({ title: "Image Uploaded", description: "About me image has been successfully uploaded and saved." });
+        } else {
+            throw new Error(result.error || 'Failed to upload image.');
+        }
+    } catch (error: any) {
+        console.error("Error uploading image:", error);
+        toast({ title: "Upload Error", description: error.message, variant: "destructive" });
     }
   };
+
 
   const handleReset = () => {
     setAboutContent(DEFAULT_ABOUT_CONTENT);
@@ -384,17 +402,35 @@ function ProjectsEditor() {
     setProjects(updatedProjects);
   };
 
-  const handleImageFileChange = (projIndex: number, imgId: string, event: ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (projIndex: number, imgId: string, event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        handleImageChange(projIndex, imgId, 'url', reader.result as string);
-        toast({ title: "Image Preview Ready", description: `Image for project '${projects[projIndex].title}' updated.` });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    toast({ title: "Uploading...", description: "Please wait while the image is uploaded." });
+
+    try {
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            handleImageChange(projIndex, imgId, 'url', result.url);
+            toast({ title: "Image Uploaded", description: `Image for project '${projects[projIndex].title}' has been successfully uploaded.` });
+        } else {
+            throw new Error(result.error || 'Failed to upload image.');
+        }
+    } catch (error: any) {
+        console.error("Error uploading project image:", error);
+        toast({ title: "Upload Error", description: error.message, variant: "destructive" });
     }
   };
+
 
   const handleAddImageToProject = (projIndex: number) => {
     const updatedProjects = [...projects];
@@ -594,17 +630,35 @@ function TestimonialsEditor() {
     setTestimonials(updatedTestimonials);
   };
 
-  const handleAvatarFileChange = (index: number, event: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = async (index: number, event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        handleTestimonialChange(index, 'avatarUrl', reader.result as string);
-        toast({ title: "Avatar Preview Ready", description: "Image updated." });
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    toast({ title: "Uploading...", description: "Please wait while the avatar is uploaded." });
+
+    try {
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            handleTestimonialChange(index, 'avatarUrl', result.url);
+            toast({ title: "Avatar Uploaded", description: "Avatar has been successfully uploaded." });
+        } else {
+            throw new Error(result.error || 'Failed to upload avatar.');
+        }
+    } catch (error: any) {
+        console.error("Error uploading avatar:", error);
+        toast({ title: "Upload Error", description: error.message, variant: "destructive" });
     }
   };
+
 
   const handleAddTestimonial = () => {
     setTestimonials([...testimonials, {
@@ -664,7 +718,7 @@ function TestimonialsEditor() {
               </p>
               {testimonial.avatarUrl && (
                 <div className="mt-2 relative w-24 h-24">
-                  <Image src={testimonial.avatarUrl} alt="Avatar Preview" fill className="rounded-full object-contain"/>
+                  <Image src={testimonial.avatarUrl} alt="Avatar Preview" fill className="rounded-full object-cover"/>
                 </div>
               )}
             </div>

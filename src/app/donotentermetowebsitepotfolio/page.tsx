@@ -16,13 +16,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import {
-  KEY_SKILLS, SERVICES_DATA, PROJECTS_DATA, CONTACT_INFO, TESTIMONIALS_DATA, HEADER_NAV_ITEMS_DATA,
-  LOCALSTORAGE_MESSAGES_KEY, LOCALSTORAGE_TESTIMONIALS_KEY, LOCALSTORAGE_HEADER_NAV_KEY, LOCALSTORAGE_PROJECTS_KEY,
-  DEFAULT_EMAIL_TEMPLATES, LOCALSTORAGE_EMAIL_TEMPLATES_KEY, type EmailTemplates,
-  DEFAULT_SITE_INFO, LOCALSTORAGE_SITE_INFO_KEY, type SiteInfo,
-  type Service, type Project, type ProjectImage, type ContactDetails, type ServiceIconName, type AdminMessage, type Testimonial, type NavItem,
-  LOCALSTORAGE_ABOUT_KEY, LOCALSTORAGE_SERVICES_KEY, LOCALSTORAGE_CONTACT_KEY, DEFAULT_ABOUT_CONTENT, type AboutContent,
-  type SocialLink, type SocialPlatform, SOCIAL_PLATFORMS,
+  KEY_SKILLS, LOCALSTORAGE_MESSAGES_KEY, DEFAULT_EMAIL_TEMPLATES, LOCALSTORAGE_EMAIL_TEMPLATES_KEY, 
+  type EmailTemplates, type SiteInfo, type Service, type Project, type ProjectImage, type ContactDetails, 
+  type ServiceIconName, type AdminMessage, type Testimonial, type NavItem, type AboutContent, type SocialLink, 
+  type SocialPlatform, SOCIAL_PLATFORMS,
 } from '@/data/constants';
 import { generateAboutText, type GenerateAboutTextInput } from '@/ai/flows/generate-about-text-flow';
 import { summarizeMessages, type SummarizeMessagesInput } from '@/ai/flows/summarize-messages-flow';
@@ -34,56 +31,29 @@ import { suggestSectionStructure, type SuggestSectionStructureInput } from '@/ai
 import { generateEmailContent, type GenerateEmailContentInput } from '@/ai/flows/generate-email-content-flow';
 import { sendAdminComposedEmail } from '@/app/actions/send-admin-email';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import type { DbData } from '@/lib/db';
+import { Skeleton } from '@/components/ui/skeleton';
 
-
-import { Sparkles, Lock, Unlock, Trash2, PlusCircle, UserSquare, Briefcase, LayoutGrid, Mail, BotMessageSquare, FileText, Send, Star, MenuSquareIcon, Crop, Lightbulb, Layers, Settings, MailPlus, LayoutTemplate, MessageCircleQuestion, RefreshCw, Globe, UploadCloud, Link as LinkIcon, Eye, EyeOff, ExternalLink, View, ImagePlus, XCircle } from 'lucide-react';
+import { Sparkles, Lock, Unlock, Trash2, PlusCircle, UserSquare, Briefcase, LayoutGrid, Mail, BotMessageSquare, FileText, Send, Star, MenuSquareIcon, Crop, Lightbulb, Layers, Settings, MailPlus, LayoutTemplate, MessageCircleQuestion, RefreshCw, Globe, UploadCloud, Link as LinkIcon, Eye, EyeOff, ExternalLink, View, ImagePlus, XCircle, Save } from 'lucide-react';
 
 const ADMIN_SECRET_KEY = "ilovegfxm";
 
 
-function AboutEditor() {
-  const [aboutContent, setAboutContent] = useState<AboutContent>(DEFAULT_ABOUT_CONTENT);
+interface AboutEditorProps {
+  content: AboutContent;
+  onContentChange: (newContent: AboutContent) => void;
+}
+
+function AboutEditor({ content, onContentChange }: AboutEditorProps) {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    try {
-      const storedContent = localStorage.getItem(LOCALSTORAGE_ABOUT_KEY);
-      if (storedContent) {
-        setAboutContent(JSON.parse(storedContent));
-      }
-    } catch (e) {
-      console.error("Error parsing about content from localStorage", e);
-      setAboutContent(DEFAULT_ABOUT_CONTENT);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    try {
-      localStorage.setItem(LOCALSTORAGE_ABOUT_KEY, JSON.stringify(aboutContent));
-    } catch (e: any) {
-      if (e.name === 'QuotaExceededError' || (e.inner && e.inner.name === 'QuotaExceededError')) {
-        toast({
-            title: "Storage Limit Reached",
-            description: "Could not save about data. An uploaded image is likely too large. Go to Site Settings > Danger Zone to reset all local data.",
-            variant: "destructive",
-            duration: 10000,
-        });
-      }
-    }
-  }, [aboutContent, toast]);
 
   const handleTextChange = (value: string) => {
-    setAboutContent(prev => ({ ...prev, text: value }));
+    onContentChange({ ...content, text: value });
   };
 
   const handleImageHintChange = (value: string) => {
-    setAboutContent(prev => ({ ...prev, imageHint: value }));
+    onContentChange({ ...content, imageHint: value });
   };
 
   const handleImageFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +74,7 @@ function AboutEditor() {
         const result = await response.json();
 
         if (result.success) {
-            setAboutContent(prev => ({ ...prev, imageUrl: result.url }));
+            onContentChange({ ...content, imageUrl: result.url });
             toast({ title: "Image Uploaded", description: "About me image has been successfully uploaded and saved." });
         } else {
             throw new Error(result.error || 'Failed to upload image.');
@@ -115,24 +85,17 @@ function AboutEditor() {
     }
   };
 
-
-  const handleReset = () => {
-    setAboutContent(DEFAULT_ABOUT_CONTENT);
-    localStorage.removeItem(LOCALSTORAGE_ABOUT_KEY);
-    toast({ title: "Reset Successful", description: "About Me content reset to default." });
-  };
-
   const handleGenerateWithAI = async () => {
     setIsAiLoading(true);
     try {
       const input: GenerateAboutTextInput = {
-        currentText: aboutContent.text,
+        currentText: content.text,
         keywords: KEY_SKILLS.slice(0, 5),
         tone: 'professional',
       };
       const result = await generateAboutText(input);
       if (result.suggestedText) {
-        setAboutContent(prev => ({ ...prev, text: result.suggestedText }));
+        onContentChange({ ...content, text: result.suggestedText });
         toast({ title: "AI Suggestion Applied!", description: "New About Me text generated and autosaved." });
       } else {
         toast({ title: "AI Suggestion", description: "AI did not provide a new suggestion.", variant: "default" });
@@ -156,7 +119,7 @@ function AboutEditor() {
           <Label htmlFor="about-text">About Me Text</Label>
           <Textarea
             id="about-text"
-            value={aboutContent.text}
+            value={content.text}
             onChange={(e) => handleTextChange(e.target.value)}
             rows={10}
             className="bg-input text-foreground border-border focus:ring-primary"
@@ -167,16 +130,16 @@ function AboutEditor() {
         <div className="space-y-2">
             <Label htmlFor="about-image-upload">About Me Image</Label>
             <Input id="about-image-upload" type="file" accept="image/*" onChange={handleImageFileChange} className="bg-input"/>
-            {aboutContent.imageUrl && (
+            {content.imageUrl && (
               <div className="mt-2 relative w-48 h-48">
-                <Image src={aboutContent.imageUrl} alt="About me preview" fill className="object-cover rounded-md border"/>
+                <Image src={content.imageUrl} alt="About me preview" fill className="object-cover rounded-md border"/>
               </div>
             )}
         </div>
 
         <div>
             <Label htmlFor="about-image-hint">Image AI Hint (1-2 words)</Label>
-            <Input id="about-image-hint" value={aboutContent.imageHint} onChange={e => handleImageHintChange(e.target.value)} className="bg-input"/>
+            <Input id="about-image-hint" value={content.imageHint} onChange={e => handleImageHintChange(e.target.value)} className="bg-input"/>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2">
@@ -186,69 +149,42 @@ function AboutEditor() {
           </Button>
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
 
 const serviceIconOptions: ServiceIconName[] = ['Server', 'Palette', 'Briefcase', 'Brain'];
 
-function ServicesEditor() {
-  const [services, setServices] = useState<Service[]>(SERVICES_DATA);
+interface ServicesEditorProps {
+  services: Service[];
+  onServicesChange: (newServices: Service[]) => void;
+}
+
+function ServicesEditor({ services, onServicesChange }: ServicesEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    const storedServices = localStorage.getItem(LOCALSTORAGE_SERVICES_KEY);
-    if (storedServices) {
-      try {
-        setServices(JSON.parse(storedServices));
-      } catch (e) {
-        console.error("Error parsing services from localStorage", e);
-        setServices(SERVICES_DATA);
-        toast({ title: "Load Error", description: "Could not load saved services, reset to default.", variant: "destructive" });
-      }
-    } else {
-      setServices(SERVICES_DATA);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    localStorage.setItem(LOCALSTORAGE_SERVICES_KEY, JSON.stringify(services));
-  }, [services]);
 
   const handleServiceChange = (index: number, field: keyof Service, value: string) => {
     const updatedServices = [...services];
     updatedServices[index] = { ...updatedServices[index], [field]: value };
-    setServices(updatedServices);
+    onServicesChange(updatedServices);
   };
 
   const handleIconChange = (index: number, value: ServiceIconName) => {
     const updatedServices = [...services];
     updatedServices[index] = { ...updatedServices[index], iconName: value };
-    setServices(updatedServices);
+    onServicesChange(updatedServices);
   };
 
   const handleAddService = () => {
-    setServices([...services, { id: `service-${Date.now()}`, title: '', description: '', iconName: 'Server' }]);
+    const newServices = [...services, { id: `service-${Date.now()}`, title: 'New Service', description: 'Describe this service.', iconName: 'Server' }];
+    onServicesChange(newServices);
     toast({ title: "Service Added", description: "A new service template has been added." });
   };
 
   const handleRemoveService = (index: number) => {
-    setServices(services.filter((_, i) => i !== index));
+    const newServices = services.filter((_, i) => i !== index);
+    onServicesChange(newServices);
     toast({ title: "Service Removed", description: "The service has been removed.", variant: "default" });
-  };
-
-  const handleReset = () => {
-    setServices(SERVICES_DATA);
-    localStorage.removeItem(LOCALSTORAGE_SERVICES_KEY);
-    toast({ title: "Reset Successful", description: "Services data reset to default." });
   };
 
   return (
@@ -306,88 +242,21 @@ function ServicesEditor() {
           <PlusCircle className="mr-2 h-4 w-4" /> Add Service
         </Button>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
 
-function ProjectsEditor() {
-  const [projects, setProjects] = useState<Project[]>([]);
+interface ProjectsEditorProps {
+  projects: Project[];
+  onProjectsChange: (newProjects: Project[]) => void;
+}
+
+function ProjectsEditor({ projects, onProjectsChange }: ProjectsEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    let initialProjects: Project[] = PROJECTS_DATA.map(p => ({
-      ...p,
-      images: p.images.map(img => ({ ...img, id: img.id || `img-${Math.random()}` })),
-    }));
-
-    try {
-      const storedProjectsString = localStorage.getItem(LOCALSTORAGE_PROJECTS_KEY);
-      if (storedProjectsString) {
-        const storedProjects: Project[] = JSON.parse(storedProjectsString);
-        initialProjects = storedProjects.map(p => {
-          let currentImages: ProjectImage[] = (p.images || []).map((img, index) => ({
-            ...img,
-            id: img.id || `img-${Date.now()}-${index}`,
-          }));
-
-          if (p.imageUrl && currentImages.length === 0) {
-            currentImages = [{ id: `img-migrated-${Date.now()}`, url: p.imageUrl, hint: p.imageHint || 'migrated image' }];
-          }
-          if (currentImages.length === 0) {
-            currentImages = [{ id: `img-placeholder-${Date.now()}`, url: 'https://placehold.co/600x400.png', hint: 'project placeholder' }];
-          }
-          
-          const { imageUrl, imageHint, ...restOfP } = p;
-          
-          return {
-            ...restOfP,
-            images: currentImages,
-            showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-            showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-          };
-        });
-      }
-    } catch (e) {
-      console.error("Error parsing projects from localStorage", e);
-      toast({ title: "Load Error", description: "Could not load saved projects, reset to default.", variant: "destructive" });
-    }
-    setProjects(initialProjects);
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    try {
-      localStorage.setItem(LOCALSTORAGE_PROJECTS_KEY, JSON.stringify(projects));
-    } catch (e: any) {
-        if (e.name === 'QuotaExceededError' || (e.inner && e.inner.name === 'QuotaExceededError')) {
-            toast({
-                title: "Storage Limit Reached",
-                description: "Could not save project data. An uploaded image is likely too large. Use smaller images or go to Site Settings > Danger Zone to reset all local data.",
-                variant: "destructive",
-                duration: 10000,
-            });
-        } else {
-          console.error("Failed to save projects to localStorage", e);
-          toast({
-              title: "Save Error",
-              description: "An unexpected error occurred while saving project data.",
-              variant: "destructive",
-          });
-        }
-    }
-  }, [projects, toast]);
 
   const handleProjectChange = (projIndex: number, field: keyof Project, value: any) => {
-    const updatedProjects = [...projects];
-    updatedProjects[projIndex] = { ...updatedProjects[projIndex], [field]: value };
-    setProjects(updatedProjects);
+    const updatedProjects = projects.map((p, i) => i === projIndex ? { ...p, [field]: value } : p);
+    onProjectsChange(updatedProjects);
   };
 
   const handleImageChange = (projIndex: number, imgId: string, field: keyof ProjectImage, value: string) => {
@@ -399,7 +268,7 @@ function ProjectsEditor() {
       return img;
     });
     updatedProjects[projIndex].images = projectImages;
-    setProjects(updatedProjects);
+    onProjectsChange(updatedProjects);
   };
 
   const handleImageFileChange = async (projIndex: number, imgId: string, event: ChangeEvent<HTMLInputElement>) => {
@@ -437,7 +306,7 @@ function ProjectsEditor() {
     const projectImages = [...(updatedProjects[projIndex].images || [])];
     projectImages.push({ id: `img-${Date.now()}`, url: 'https://placehold.co/600x400.png', hint: 'new image' });
     updatedProjects[projIndex].images = projectImages;
-    setProjects(updatedProjects);
+    onProjectsChange(updatedProjects);
     toast({ title: "Image Slot Added", description: `Added new image slot to '${projects[projIndex].title}'.` });
   };
 
@@ -448,12 +317,12 @@ function ProjectsEditor() {
       projectImages.push({ id: `img-placeholder-${Date.now()}`, url: 'https://placehold.co/600x400.png', hint: 'project placeholder' });
     }
     updatedProjects[projIndex].images = projectImages;
-    setProjects(updatedProjects);
+    onProjectsChange(updatedProjects);
     toast({ title: "Image Removed", description: `Image removed from '${projects[projIndex].title}'.` });
   };
 
   const handleAddProject = () => {
-    setProjects(prevProjects => [...prevProjects, {
+    const newProject: Project = {
       id: `project-${Date.now()}`,
       title: 'New Project',
       description: 'Short description for new project.',
@@ -464,25 +333,15 @@ function ProjectsEditor() {
       showLiveUrlButton: true,
       sourceUrl: '',
       showSourceUrlButton: true,
-    }]);
+    };
+    onProjectsChange([...projects, newProject]);
     toast({ title: "Project Added", description: "A new project template has been added." });
   };
 
   const handleRemoveProject = (index: number) => {
-    setProjects(projects.filter((_, i) => i !== index));
+    const newProjects = projects.filter((_, i) => i !== index);
+    onProjectsChange(newProjects);
     toast({ title: "Project Removed", description: "The project has been removed.", variant: "default" });
-  };
-
-  const handleReset = () => {
-    const defaultFormattedProjects = PROJECTS_DATA.map(p => ({
-        ...p,
-        images: p.images && p.images.length > 0 ? p.images : [{ id: `img-default-${Date.now()}`, url: 'https://placehold.co/600x400.png', hint: 'project placeholder' }],
-        showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-        showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-    }));
-    setProjects(defaultFormattedProjects);
-    localStorage.removeItem(LOCALSTORAGE_PROJECTS_KEY);
-    toast({ title: "Reset Successful", description: "Projects data reset to default." });
   };
 
   return (
@@ -571,63 +430,21 @@ function ProjectsEditor() {
           <PlusCircle className="mr-2 h-4 w-4" /> Add Project
         </Button>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
 
-function TestimonialsEditor() {
-  const [testimonials, setTestimonials] = useState<Testimonial[]>(TESTIMONIALS_DATA);
+interface TestimonialsEditorProps {
+  testimonials: Testimonial[];
+  onTestimonialsChange: (newTestimonials: Testimonial[]) => void;
+}
+
+function TestimonialsEditor({ testimonials, onTestimonialsChange }: TestimonialsEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    const storedTestimonials = localStorage.getItem(LOCALSTORAGE_TESTIMONIALS_KEY);
-    if (storedTestimonials) {
-       try {
-        setTestimonials(JSON.parse(storedTestimonials));
-      } catch (e) {
-        console.error("Error parsing testimonials from localStorage", e);
-        setTestimonials(TESTIMONIALS_DATA);
-        toast({ title: "Load Error", description: "Could not load saved testimonials, reset to default.", variant: "destructive" });
-      }
-    } else {
-      setTestimonials(TESTIMONIALS_DATA);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    try {
-      localStorage.setItem(LOCALSTORAGE_TESTIMONIALS_KEY, JSON.stringify(testimonials));
-    } catch (e: any) {
-         if (e.name === 'QuotaExceededError' || (e.inner && e.inner.name === 'QuotaExceededError')) {
-            toast({
-                title: "Storage Limit Reached",
-                description: "Could not save testimonials. An uploaded avatar image may be too large. Go to Site Settings > Danger Zone to reset data.",
-                variant: "destructive",
-                duration: 10000,
-            });
-        } else {
-            console.error("Failed to save testimonials to localStorage", e);
-            toast({
-                title: "Save Error",
-                description: "An unexpected error occurred while saving testimonials.",
-                variant: "destructive",
-            });
-        }
-    }
-  }, [testimonials, toast]);
 
   const handleTestimonialChange = (index: number, field: keyof Testimonial, value: string) => {
-    const updatedTestimonials = [...testimonials];
-    updatedTestimonials[index] = { ...updatedTestimonials[index], [field]: value };
-    setTestimonials(updatedTestimonials);
+    const updatedTestimonials = testimonials.map((t, i) => i === index ? { ...t, [field]: value } : t);
+    onTestimonialsChange(updatedTestimonials);
   };
 
   const handleAvatarFileChange = async (index: number, event: ChangeEvent<HTMLInputElement>) => {
@@ -644,9 +461,7 @@ function TestimonialsEditor() {
             method: 'POST',
             body: formData,
         });
-
         const result = await response.json();
-
         if (result.success) {
             handleTestimonialChange(index, 'avatarUrl', result.url);
             toast({ title: "Avatar Uploaded", description: "Avatar has been successfully uploaded." });
@@ -661,7 +476,7 @@ function TestimonialsEditor() {
 
 
   const handleAddTestimonial = () => {
-    setTestimonials([...testimonials, {
+    const newTestimonial: Testimonial = {
       id: `testimonial-${Date.now()}`,
       quote: '',
       author: '',
@@ -669,26 +484,21 @@ function TestimonialsEditor() {
       company: '',
       avatarUrl: 'https://placehold.co/100x100.png',
       avatarHint: 'person',
-    }]);
+    };
+    onTestimonialsChange([...testimonials, newTestimonial]);
     toast({ title: "Testimonial Added", description: "New testimonial template added." });
   };
 
   const handleRemoveTestimonial = (index: number) => {
-    setTestimonials(testimonials.filter((_, i) => i !== index));
+    onTestimonialsChange(testimonials.filter((_, i) => i !== index));
     toast({ title: "Testimonial Removed", description: "Testimonial removed.", variant: "default" });
-  };
-
-  const handleReset = () => {
-    setTestimonials(TESTIMONIALS_DATA);
-    localStorage.removeItem(LOCALSTORAGE_TESTIMONIALS_KEY);
-    toast({ title: "Reset Successful", description: "Testimonials data reset to default." });
   };
 
   return (
     <Card className="w-full">
       <CardHeader>
         <CardTitle>Testimonials Editor</CardTitle>
-        <CardDescription>Manage client and colleague testimonials. Changes are saved automatically. Avatar images are saved as Data URIs.</CardDescription>
+        <CardDescription>Manage client and colleague testimonials. Changes are saved automatically.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {testimonials.map((testimonial, index) => (
@@ -735,96 +545,42 @@ function TestimonialsEditor() {
           <PlusCircle className="mr-2 h-4 w-4" /> Add Testimonial
         </Button>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
 
+interface ContactEditorProps {
+  contactInfo: ContactDetails;
+  onContactChange: (newContact: ContactDetails) => void;
+}
 
-function ContactEditor() {
-  const [contactInfo, setContactInfo] = useState<ContactDetails>(CONTACT_INFO);
+function ContactEditor({ contactInfo, onContactChange }: ContactEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    const storedContactInfo = localStorage.getItem(LOCALSTORAGE_CONTACT_KEY);
-    if (storedContactInfo) {
-      try {
-        const parsedInfo = JSON.parse(storedContactInfo);
-        // Migration and validation logic
-        if (parsedInfo.phone && !parsedInfo.whatsappNumber) {
-          parsedInfo.whatsappNumber = parsedInfo.phone;
-          delete parsedInfo.phone;
-        }
-        if (parsedInfo.socials && typeof parsedInfo.socials === 'object' && !Array.isArray(parsedInfo.socials)) {
-            // Old structure, migrate to new array structure
-            parsedInfo.socials = Object.entries(parsedInfo.socials).map(([platform, url], index) => ({
-                id: `social-migrated-${index}`,
-                platform: platform.charAt(0).toUpperCase() + platform.slice(1) as SocialPlatform,
-                url: url as string
-            })).filter(s => SOCIAL_PLATFORMS.includes(s.platform));
-        }
-        if (!Array.isArray(parsedInfo.socials)) {
-             parsedInfo.socials = CONTACT_INFO.socials;
-        }
-
-        setContactInfo(parsedInfo);
-      } catch (e) {
-        console.error("Error parsing/migrating contact info from localStorage", e);
-        setContactInfo(CONTACT_INFO);
-        toast({ title: "Load Error", description: "Could not load contact info, reset to default.", variant: "destructive" });
-      }
-    } else {
-      setContactInfo(CONTACT_INFO);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    localStorage.setItem(LOCALSTORAGE_CONTACT_KEY, JSON.stringify(contactInfo));
-  }, [contactInfo]);
 
   const handleChange = (field: keyof Omit<ContactDetails, 'socials'>, value: string) => {
-    setContactInfo(prev => ({ ...prev, [field]: value }));
+    onContactChange({ ...contactInfo, [field]: value });
   };
 
   const handleSocialChange = (id: string, field: keyof Omit<SocialLink, 'id'>, value: string) => {
-    setContactInfo(prev => ({
-      ...prev,
-      socials: prev.socials.map(social => 
+    const newSocials = contactInfo.socials.map(social => 
         social.id === id ? { ...social, [field]: value } : social
-      )
-    }));
+      );
+    onContactChange({ ...contactInfo, socials: newSocials });
   };
 
   const handleAddSocialLink = () => {
-    setContactInfo(prev => ({
-      ...prev,
-      socials: [
-        ...prev.socials,
-        { id: `social-${Date.now()}`, platform: 'Other', url: '' }
-      ]
-    }));
+    const newSocials = [
+        ...contactInfo.socials,
+        { id: `social-${Date.now()}`, platform: 'Other' as SocialPlatform, url: '' }
+    ];
+    onContactChange({ ...contactInfo, socials: newSocials });
     toast({ title: "Social Link Added" });
   };
 
   const handleRemoveSocialLink = (id: string) => {
-    setContactInfo(prev => ({
-      ...prev,
-      socials: prev.socials.filter(s => s.id !== id)
-    }));
+    const newSocials = contactInfo.socials.filter(s => s.id !== id);
+    onContactChange({ ...contactInfo, socials: newSocials });
     toast({ title: "Social Link Removed", variant: 'default' });
-  };
-
-  const handleReset = () => {
-    setContactInfo(CONTACT_INFO);
-    localStorage.removeItem(LOCALSTORAGE_CONTACT_KEY);
-    toast({ title: "Reset Successful", description: "Contact info reset to default." });
   };
 
   return (
@@ -900,41 +656,17 @@ function ContactEditor() {
           </Button>
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
 
+interface HeaderNavEditorProps {
+    navItems: NavItem[];
+    onNavItemsChange: (newNavItems: NavItem[]) => void;
+}
 
-function HeaderNavEditor() {
-  const [navItems, setNavItems] = useState<NavItem[]>(HEADER_NAV_ITEMS_DATA);
+function HeaderNavEditor({ navItems, onNavItemsChange }: HeaderNavEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    const storedNavItems = localStorage.getItem(LOCALSTORAGE_HEADER_NAV_KEY);
-    if (storedNavItems) {
-      try {
-        setNavItems(JSON.parse(storedNavItems));
-      } catch (e) {
-         console.error("Error parsing nav items from localStorage", e);
-        setNavItems(HEADER_NAV_ITEMS_DATA);
-        toast({ title: "Load Error", description: "Could not load saved navigation items, reset to default.", variant: "destructive" });
-      }
-    } else {
-      setNavItems(HEADER_NAV_ITEMS_DATA);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    localStorage.setItem(LOCALSTORAGE_HEADER_NAV_KEY, JSON.stringify(navItems));
-  }, [navItems]);
 
   const handleNavItemChange = (index: number, field: keyof NavItem, value: string | boolean) => {
     const updatedNavItems = [...navItems];
@@ -943,23 +675,17 @@ function HeaderNavEditor() {
     } else {
       updatedNavItems[index] = { ...updatedNavItems[index], [field]: String(value) };
     }
-    setNavItems(updatedNavItems);
+    onNavItemsChange(updatedNavItems);
   };
 
   const handleAddNavItem = () => {
-    setNavItems([...navItems, { name: 'New Item', href: '#', isExternal: false }]);
+    onNavItemsChange([...navItems, { name: 'New Item', href: '#', isExternal: false }]);
     toast({ title: "Nav Item Added", description: "A new navigation item has been added." });
   };
 
   const handleRemoveNavItem = (index: number) => {
-    setNavItems(navItems.filter((_, i) => i !== index));
+    onNavItemsChange(navItems.filter((_, i) => i !== index));
     toast({ title: "Nav Item Removed", description: "Navigation item removed." });
-  };
-
-  const handleReset = () => {
-    setNavItems(HEADER_NAV_ITEMS_DATA);
-    localStorage.removeItem(LOCALSTORAGE_HEADER_NAV_KEY);
-    toast({ title: "Reset Successful", description: "Header navigation items reset to default." });
   };
 
   return (
@@ -1007,9 +733,6 @@ function HeaderNavEditor() {
           <PlusCircle className="mr-2 h-4 w-4" /> Add Navigation Item
         </Button>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Default</Button>
-      </CardFooter>
     </Card>
   );
 }
@@ -1777,58 +1500,23 @@ function EmailTemplatesEditor() {
   );
 }
 
-function SiteSettingsEditor() {
-  const [siteInfo, setSiteInfo] = useState<SiteInfo>(DEFAULT_SITE_INFO);
+interface SiteSettingsEditorProps {
+    siteInfo: SiteInfo;
+    onSiteInfoChange: (newSiteInfo: SiteInfo) => void;
+}
+function SiteSettingsEditor({ siteInfo, onSiteInfoChange }: SiteSettingsEditorProps) {
   const { toast } = useToast();
-  const isInitialMount = useRef(true);
-
-  useEffect(() => {
-    const storedSiteInfo = localStorage.getItem(LOCALSTORAGE_SITE_INFO_KEY);
-    if (storedSiteInfo) {
-      try {
-        setSiteInfo(JSON.parse(storedSiteInfo));
-      } catch (e) {
-        console.error("Error parsing site info from localStorage", e);
-        setSiteInfo(DEFAULT_SITE_INFO);
-        toast({ title: "Load Error", description: "Could not load site settings, reset to default.", variant: "destructive" });
-      }
-    } else {
-      setSiteInfo(DEFAULT_SITE_INFO);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    localStorage.setItem(LOCALSTORAGE_SITE_INFO_KEY, JSON.stringify(siteInfo));
-  }, [siteInfo]);
-
 
   const handleChange = (field: keyof SiteInfo, value: string) => {
-    setSiteInfo(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleReset = () => {
-    setSiteInfo(DEFAULT_SITE_INFO);
-    localStorage.removeItem(LOCALSTORAGE_SITE_INFO_KEY);
-    toast({ title: "Reset Successful", description: "Site settings reset to default." });
+    onSiteInfoChange({ ...siteInfo, [field]: value });
   };
 
   const handleFactoryReset = () => {
     toast({ title: "Resetting...", description: "Clearing all local data and reloading the page." });
 
     const keysToRemove = [
-        LOCALSTORAGE_ABOUT_KEY,
-        LOCALSTORAGE_SERVICES_KEY,
-        LOCALSTORAGE_PROJECTS_KEY,
         LOCALSTORAGE_MESSAGES_KEY,
-        LOCALSTORAGE_TESTIMONIALS_KEY,
-        LOCALSTORAGE_HEADER_NAV_KEY,
-        LOCALSTORAGE_CONTACT_KEY,
         LOCALSTORAGE_EMAIL_TEMPLATES_KEY,
-        LOCALSTORAGE_SITE_INFO_KEY,
     ];
 
     keysToRemove.forEach(key => {
@@ -1836,6 +1524,10 @@ function SiteSettingsEditor() {
     });
 
     sessionStorage.removeItem('adminAuthenticated');
+    
+    // This action can't reset server data, so we just reload.
+    // A more advanced version would call a server endpoint to reset db.json
+    toast({ title: "Local Data Cleared", description: "Browser data for messages and email templates cleared. Server content data remains unchanged." });
 
     setTimeout(() => {
         window.location.reload();
@@ -1920,43 +1612,113 @@ function SiteSettingsEditor() {
                 <AlertDialogTrigger asChild>
                     <Button variant="destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
-                        Factory Reset Admin Panel
+                        Reset Local Data
                     </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This action cannot be undone. This will permanently delete all content you have edited in the admin panel (About, Services, Projects, Testimonials, etc.) from your browser's local storage and reset it to the website's original default content.
+                            This will permanently delete locally stored data (mock messages, email templates, authentication state) from your browser. It will NOT affect the content saved on the server (About, Projects, etc.).
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleFactoryReset}>
-                            Yes, Reset Everything
+                            Yes, Reset Local Data
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
             <p className="text-xs text-muted-foreground mt-2">
-                If you are experiencing issues like the "storage quota exceeded" error after uploading large images, this will clear all data and allow you to start over.
+                Use this if you are having issues with mock messages or if you want to log out from all sessions.
             </p>
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end gap-2">
-        <Button variant="outline" onClick={handleReset}>Reset to Defaults</Button>
-      </CardFooter>
     </Card>
   );
 }
 
 
 function AdminDashboard() {
+  const [dbData, setDbData] = useState<DbData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const response = await fetch('/api/content');
+        if (!response.ok) throw new Error(`Failed to fetch data: ${response.statusText}`);
+        const data = await response.json();
+        setDbData(data);
+      } catch (error) {
+        console.error("Failed to load admin data:", error);
+        toast({ title: "Load Error", description: "Could not fetch data from the server.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [toast]);
+
+  const handleDataChange = (updatedData: DbData) => {
+    setDbData(updatedData);
+    setIsSaving(true);
+    
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    saveTimeoutRef.current = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedData),
+        });
+        if (!response.ok) {
+           const errorData = await response.json();
+           throw new Error(errorData.message || 'Failed to save data');
+        }
+        // toast({ title: "Saved!", description: "Your changes have been saved to the server." });
+      } catch (error: any) {
+        console.error("Failed to save data:", error);
+        toast({ title: "Save Error", description: error.message || "Could not save changes to the server.", variant: "destructive" });
+      } finally {
+        setIsSaving(false);
+      }
+    }, 1500); // Debounce for 1.5 seconds
+  };
+  
+  if (isLoading || !dbData) {
+    return (
+        <div className="flex flex-col items-center justify-center h-[calc(100vh-10rem)]">
+          <div className="space-y-4">
+              <Skeleton className="h-12 w-64" />
+              <Skeleton className="h-8 w-80" />
+              <div className="flex justify-center pt-8">
+                <RefreshCw className="h-10 w-10 text-primary animate-spin" />
+              </div>
+              <p className="text-muted-foreground pt-2">Loading Admin Data...</p>
+          </div>
+        </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div className="text-center">
         <h2 className="text-3xl font-bold text-foreground">Admin Dashboard</h2>
         <p className="text-muted-foreground">Manage your portfolio content here. Changes are saved automatically.</p>
+        {isSaving && (
+            <div className="mt-2 flex items-center justify-center gap-2 text-sm text-primary">
+                <Save className="h-4 w-4 animate-pulse" />
+                <span>Saving changes...</span>
+            </div>
+        )}
       </div>
 
       <Tabs defaultValue="about" className="w-full">
@@ -1974,23 +1736,42 @@ function AdminDashboard() {
           <TabsTrigger value="email_templates" className="py-2"><LayoutTemplate className="mr-2 h-5 w-5"/>Email Templates</TabsTrigger>
           <TabsTrigger value="site_settings" className="py-2"><Globe className="mr-2 h-5 w-5"/>Site Settings</TabsTrigger>
         </TabsList>
+        
         <TabsContent value="about">
-          <AboutEditor />
+          <AboutEditor 
+            content={dbData.about} 
+            onContentChange={(newContent) => handleDataChange({ ...dbData, about: newContent })} 
+          />
         </TabsContent>
         <TabsContent value="services">
-          <ServicesEditor />
+          <ServicesEditor 
+            services={dbData.services}
+            onServicesChange={(newServices) => handleDataChange({ ...dbData, services: newServices })}
+          />
         </TabsContent>
         <TabsContent value="projects">
-          <ProjectsEditor />
+          <ProjectsEditor 
+            projects={dbData.projects}
+            onProjectsChange={(newProjects) => handleDataChange({ ...dbData, projects: newProjects })}
+          />
         </TabsContent>
          <TabsContent value="testimonials">
-          <TestimonialsEditor />
+          <TestimonialsEditor 
+            testimonials={dbData.testimonials}
+            onTestimonialsChange={(newTestimonials) => handleDataChange({ ...dbData, testimonials: newTestimonials })}
+          />
         </TabsContent>
         <TabsContent value="contact">
-          <ContactEditor />
+          <ContactEditor 
+            contactInfo={dbData.contact}
+            onContactChange={(newContact) => handleDataChange({ ...dbData, contact: newContact })}
+          />
         </TabsContent>
         <TabsContent value="navigation">
-          <HeaderNavEditor />
+          <HeaderNavEditor 
+            navItems={dbData.navigation}
+            onNavItemsChange={(newNavItems) => handleDataChange({ ...dbData, navigation: newNavItems })}
+          />
         </TabsContent>
         <TabsContent value="messages">
           <MessagesManager />
@@ -2008,7 +1789,10 @@ function AdminDashboard() {
           <EmailTemplatesEditor />
         </TabsContent>
          <TabsContent value="site_settings">
-          <SiteSettingsEditor />
+          <SiteSettingsEditor 
+            siteInfo={dbData.siteInfo}
+            onSiteInfoChange={(newSiteInfo) => handleDataChange({ ...dbData, siteInfo: newSiteInfo })}
+          />
         </TabsContent>
       </Tabs>
     </div>
@@ -2101,7 +1885,11 @@ export default function AdminPage() {
   }, []);
 
   if (!hasMounted) {
-    return null;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+         <RefreshCw className="h-10 w-10 text-primary animate-spin" />
+      </div>
+    );
   }
   
   return <AdminPanelClient />;

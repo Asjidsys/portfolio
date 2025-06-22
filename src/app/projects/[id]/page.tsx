@@ -1,12 +1,8 @@
 
-"use client";
-
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Container } from '@/components/shared/Container';
-import { PROJECTS_DATA, LOCALSTORAGE_PROJECTS_KEY, type Project, type ProjectImage } from '@/data/constants';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, ExternalLink, Github } from 'lucide-react';
@@ -19,131 +15,133 @@ import {
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-  type CarouselApi,
-} from "@/components/ui/carousel";
+} from "@/components/ui/carousel-client"; // Using a client-side version
+import { readDb } from '@/lib/db';
+import type { Metadata } from 'next';
+import type { Project } from '@/data/constants';
 
-export default function ProjectDetailPage() {
-  const params = useParams();
-  const router = useRouter();
-  const projectId = params.id as string;
-  const [project, setProject] = useState<Project | null | undefined>(undefined);
-  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
-  const [currentImage, setCurrentImage] = useState(0);
-  const [totalImages, setTotalImages] = useState(0);
+interface ProjectDetailPageProps {
+    params: { id: string };
+}
 
-  useEffect(() => {
-    if (projectId) {
-      let projectsToSearch: Project[] = PROJECTS_DATA.map(p => {
-        const images = (p.images && p.images.length > 0)
-          ? p.images
-          : (p.imageUrl ? [{ id: `migrated-${p.id}`, url: p.imageUrl, hint: p.imageHint || 'project image' }] : [{ id: `placeholder-${p.id}`, url: 'https://placehold.co/800x450.png', hint: 'project placeholder' }]);
-        return {
-          ...p,
-          images,
-          showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-          showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-        };
-      });
-
-      try {
-        const storedProjectsString = localStorage.getItem(LOCALSTORAGE_PROJECTS_KEY);
-        if (storedProjectsString) {
-          const storedProjects: Project[] = JSON.parse(storedProjectsString);
-          if (Array.isArray(storedProjects) && storedProjects.length > 0) {
-             projectsToSearch = storedProjects.map(p => {
-                let currentImages = (p.images || []).map((img, index) => ({
-                    ...img,
-                    id: img.id || `img-${p.id}-${index}`
-                }));
-
-                if (p.imageUrl && currentImages.length === 0) {
-                    currentImages = [{ id: `migrated-${p.id}`, url: p.imageUrl, hint: p.imageHint || 'migrated image' }];
-                }
-                if (currentImages.length === 0) {
-                    currentImages = [{ id: `placeholder-${p.id}`, url: 'https://placehold.co/800x450.png', hint: 'project placeholder' }];
-                }
-                const { imageUrl, imageHint, ...restOfProject } = p;
-                return {
-                    ...restOfProject,
-                    images: currentImages,
-                    showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-                    showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-                };
-            });
-          }
-        }
-      } catch (error) {
-        console.error("Error loading projects from localStorage for detail page:", error);
-      }
-      
-      const foundProject = projectsToSearch.find(p => p.id === projectId);
-      setProject(foundProject || null);
-    }
-  }, [projectId]);
-
-  useEffect(() => {
-    if (!carouselApi || !project?.images) return;
-
-    setTotalImages(carouselApi.scrollSnapList().length);
-    setCurrentImage(carouselApi.selectedScrollSnap() + 1);
-
-    const onSelect = () => {
-      setCurrentImage(carouselApi.selectedScrollSnap() + 1);
+// Generate metadata for the project page
+export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
+  const { projects, siteInfo } = await readDb();
+  const project = projects.find(p => p.id === params.id);
+  
+  if (!project) {
+    return {
+      title: 'Project Not Found',
     };
+  }
 
-    carouselApi.on('select', onSelect);
-    carouselApi.on('reInit', () => { // Also update on reinitialization
-        setTotalImages(carouselApi.scrollSnapList().length);
-        setCurrentImage(carouselApi.selectedScrollSnap() + 1);
+  const ogImageUrl = project.images?.[0]?.url || siteInfo.ogImageUrl || 'https://placehold.co/1200x630.png';
+
+  return {
+    title: `${project.title} | ${siteInfo.websiteName}`,
+    description: project.description,
+    openGraph: {
+      title: `${project.title} | ${siteInfo.websiteName}`,
+      description: project.description,
+      images: [{ url: ogImageUrl }],
+      type: 'article',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${project.title} | ${siteInfo.websiteName}`,
+      description: project.description,
+      images: [ogImageUrl],
+    },
+  };
+}
+
+// Client component to handle carousel interactions
+function ProjectCarousel({ project }: { project: Project }) {
+  const [currentImage, setCurrentImage] = useState(1);
+  const [totalImages, setTotalImages] = useState(project.images?.length || 0);
+
+  const handleSetApi = (api: any) => {
+    if (!api) return;
+    setTotalImages(api.scrollSnapList().length);
+    setCurrentImage(api.selectedScrollSnap() + 1);
+    api.on("select", () => {
+      setCurrentImage(api.selectedScrollSnap() + 1);
     });
-
-
-    return () => {
-      carouselApi.off('select', onSelect);
-    };
-  }, [carouselApi, project?.images]);
-
-
-  if (project === undefined) {
-    return (
-      <>
-        <Header />
-        <main className="flex-grow">
-          <Container className="py-16 md:py-24 text-center">
-            <p className="text-muted-foreground">Loading project details...</p>
-          </Container>
-        </main>
-        <Footer />
-      </>
-    );
-  }
-
-  if (project === null) {
-    useEffect(() => {
-        router.replace('/projects');
-    }, [router]);
-    return (
-         <>
-            <Header />
-            <main className="flex-grow">
-            <Container className="py-16 md:py-24 text-center">
-                <h1 className="text-2xl font-bold text-destructive mb-4">Project Not Found</h1>
-                <p className="text-muted-foreground mb-6">The project you are looking for does not exist or could not be loaded.</p>
-                <Button asChild>
-                    <Link href="/projects"><ArrowLeft className="mr-2 h-4 w-4" /> Back to Gallery</Link>
-                </Button>
-            </Container>
-            </main>
-            <Footer />
-        </>
-    );
-  }
-
+    api.on("reInit", () => {
+      setTotalImages(api.scrollSnapList().length);
+      setCurrentImage(api.selectedScrollSnap() + 1);
+    });
+  };
+  
   const hasMultipleImages = project.images && project.images.length > 1;
+
+  if (!project.images || project.images.length === 0) {
+     return (
+        <div className="relative w-full aspect-video rounded-md overflow-hidden mb-8 shadow-lg bg-muted max-w-2xl mx-auto flex items-center justify-center">
+            <p className="text-muted-foreground">No images available for this project.</p>
+        </div>
+      );
+  }
+
+  return (
+    <div className="mb-4 shadow-lg rounded-md overflow-hidden max-w-4xl mx-auto">
+      <Carousel
+        className="w-full"
+        opts={{ loop: hasMultipleImages }}
+        setApi={handleSetApi}
+      >
+        <CarouselContent>
+          {project.images.map((image) => (
+            <CarouselItem key={image.id}>
+              <div className="relative w-full aspect-video bg-muted/30 rounded-md">
+                <Image
+                  src={image.url}
+                  alt={`${project.title} - Image for ${image.id}`}
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 80vw, 60vw"
+                  className="object-contain rounded-md"
+                  data-ai-hint={image.hint || 'project image detail'}
+                  priority={image.id === project.images[0].id}
+                />
+              </div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+        {hasMultipleImages && (
+          <>
+            <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
+            <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
+          </>
+        )}
+      </Carousel>
+      {hasMultipleImages && (
+        <div className="text-center mt-3 text-sm text-muted-foreground">
+          <p>Image {currentImage} of {totalImages}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Since Carousel needs to be a client component, we need a wrapper
+"use client";
+import { useState, useEffect } from 'react';
+function ProjectDetailClientWrapper({ project }: { project: Project }) {
+    return <ProjectCarousel project={project} />;
+}
+
+
+export default async function ProjectDetailPage({ params }: ProjectDetailPageProps) {
+  const db = await readDb();
+  const project = db.projects.find(p => p.id === params.id);
+
+  if (!project) {
+    notFound();
+  }
 
   return (
     <>
-      <Header />
+      <Header navItems={db.navigation} siteName={db.siteInfo.websiteName} />
       <main className="flex-grow bg-background">
         <Container className="py-12 md:py-20">
           <ScrollAnimationWrapper animationClassName="animate-fade-in">
@@ -163,49 +161,7 @@ export default function ProjectDetailPage() {
             </ScrollAnimationWrapper>
 
             <ScrollAnimationWrapper animationClassName="animate-fade-in-up" delay="200ms">
-              {project.images && project.images.length > 0 ? (
-                <div className="mb-4 shadow-lg rounded-md overflow-hidden max-w-2xl mx-auto">
-                   <Carousel 
-                    className="w-full" 
-                    opts={{ loop: hasMultipleImages }}
-                    setApi={setCarouselApi}
-                   >
-                    <CarouselContent>
-                      {project.images.map((image) => (
-                        <CarouselItem key={image.id}>
-                          <div className="relative w-full aspect-video bg-muted/30 rounded-md">
-                            <Image
-                              src={image.url}
-                              alt={`${project.title} - Image for ${image.id}`}
-                              fill
-                              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 80vw, 60vw"
-                              className="object-contain rounded-md"
-                              data-ai-hint={image.hint || 'project image detail'}
-                              priority={image.id === project.images[0].id}
-                            />
-                          </div>
-                        </CarouselItem>
-                      ))}
-                    </CarouselContent>
-                    {hasMultipleImages && (
-                      <>
-                        <CarouselPrevious className="absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
-                        <CarouselNext className="absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-background/70 hover:bg-background text-foreground" />
-                      </>
-                    )}
-                  </Carousel>
-                  {hasMultipleImages && (
-                    <div className="text-center mt-3 text-sm text-muted-foreground">
-                      <p>Image {currentImage} of {totalImages}</p>
-                      <p className="italic">Slide to view more images</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="relative w-full aspect-video rounded-md overflow-hidden mb-8 shadow-lg bg-muted max-w-2xl mx-auto flex items-center justify-center">
-                    <p className="text-muted-foreground">No images available for this project.</p>
-                </div>
-              )}
+                <ProjectDetailClientWrapper project={project} />
             </ScrollAnimationWrapper>
 
             <ScrollAnimationWrapper animationClassName="animate-fade-in-up" delay="300ms">
@@ -248,9 +204,7 @@ export default function ProjectDetailPage() {
           </article>
         </Container>
       </main>
-      <Footer />
+      <Footer contactInfo={db.contact} />
     </>
   );
 }
-
-    

@@ -4,17 +4,19 @@
 import Link from 'next/link';
 import { Container } from '@/components/shared/Container';
 import { Button } from '@/components/ui/button';
-import { Rocket, Menu, X } from 'lucide-react';
-import { HEADER_NAV_ITEMS_DATA, type NavItem } from '@/data/constants';
-import { useSiteInfo } from '@/components/shared/SiteInfoProvider'; 
+import { Rocket, Menu } from 'lucide-react';
+import type { NavItem } from '@/data/constants';
 import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
-export function Header() {
-  const navItems: NavItem[] = HEADER_NAV_ITEMS_DATA;
-  const { siteInfo } = useSiteInfo(); 
+interface HeaderProps {
+  navItems: NavItem[];
+  siteName: string;
+}
+
+export function Header({ navItems, siteName }: HeaderProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
 
@@ -30,7 +32,7 @@ export function Header() {
         <Link href="/" className="flex items-center space-x-2">
           <Rocket className="h-7 w-7 text-primary" />
           <span className="font-headline text-2xl font-bold text-foreground">
-            {siteInfo.websiteName} 
+            {siteName} 
           </span>
         </Link>
         

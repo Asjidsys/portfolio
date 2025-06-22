@@ -6,7 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Container } from '@/components/shared/Container';
 import { ScrollAnimationWrapper } from '@/components/shared/ScrollAnimationWrapper';
-import { PROJECTS_DATA, LOCALSTORAGE_PROJECTS_KEY, ATIF_PORTFOLIO_DESCRIPTION, type Project, type AdminMessage, LOCALSTORAGE_MESSAGES_KEY, type ProjectImage } from '@/data/constants';
+import { ATIF_PORTFOLIO_DESCRIPTION, LOCALSTORAGE_MESSAGES_KEY, type Project, type AdminMessage } from '@/data/constants';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,8 @@ import { summarizeSingleMessage } from '@/ai/flows/summarize-single-message-flow
 import { sendInquiryEmails } from '@/app/actions/send-inquiry-email';
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
+import type { DbData } from '@/lib/db';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function ProjectCard({ project }: { project: Project }) {
   const [isTestimonialModalOpen, setIsTestimonialModalOpen] = useState(false);
@@ -113,31 +115,22 @@ function ProjectCard({ project }: { project: Project }) {
       aiGeneratedIdeas: aiGeneratedIdeas,
       messageSummary: messageSummaryForEmail,
     };
-
-    const combinedMessageForAdminPanel = `
-Service Inquiry regarding project: "${project.title}"
-Client's Project Idea/Requirements:
-${inquiryProjectIdea}
-${messageSummaryForEmail ? `\n\nAI Summary of Client Idea: ${messageSummaryForEmail}` : ''}
-${aiGeneratedIdeas ? `\n\nAI Suggested Ideas (for reference):\n${aiGeneratedIdeas}` : ''}
-    `.trim();
-
+    
+    // Note: this now saves to localStorage, which is separate from the main db.json
     const originalMessageForAdminPanel: AdminMessage = {
       id: `inquiry-${Date.now()}`,
       name: inquiryName,
       email: inquiryEmail,
-      message: combinedMessageForAdminPanel,
+      message: `Service Inquiry for project: "${project.title}"\n\nClient Idea: ${inquiryProjectIdea}`,
       receivedAt: new Date().toISOString(),
     };
-
     try {
-      const storedMessages = localStorage.getItem(LOCALSTORAGE_MESSAGES_KEY);
-      const messages: AdminMessage[] = storedMessages ? JSON.parse(storedMessages) : [];
-      messages.push(originalMessageForAdminPanel);
-      messages.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
-      localStorage.setItem(LOCALSTORAGE_MESSAGES_KEY, JSON.stringify(messages));
+        const storedMessages = localStorage.getItem(LOCALSTORAGE_MESSAGES_KEY);
+        const messages: AdminMessage[] = storedMessages ? JSON.parse(storedMessages) : [];
+        messages.unshift(originalMessageForAdminPanel);
+        localStorage.setItem(LOCALSTORAGE_MESSAGES_KEY, JSON.stringify(messages));
     } catch (error) {
-      console.error('Error saving inquiry to localStorage:', error);
+        console.error('Error saving inquiry to localStorage:', error);
     }
 
     const emailResult = await sendInquiryEmails(inquiryDataForAction);
@@ -149,7 +142,7 @@ ${aiGeneratedIdeas ? `\n\nAI Suggested Ideas (for reference):\n${aiGeneratedIdea
       setInquiryProjectIdea('');
       setAiGeneratedIdeas(null);
       setIsServiceModalOpen(false);
-      if (emailResult.adminEmailFailed && emailResult.originalInquiryData) {
+      if (emailResult.adminEmailFailed) {
         console.warn("Admin email failed for service inquiry:", emailResult.adminEmailError);
       }
     } else {
@@ -158,7 +151,7 @@ ${aiGeneratedIdeas ? `\n\nAI Suggested Ideas (for reference):\n${aiGeneratedIdea
     setIsSubmittingServiceInquiry(false);
   };
   
-  const firstImage = project.images && project.images.length > 0 ? project.images[0] : { url: 'https://placehold.co/600x400.png', hint: 'project placeholder' };
+  const firstImage = project.images && project.images.length > 0 ? project.images[0] : { id: 'placeholder', url: 'https://placehold.co/600x400.png', hint: 'project placeholder' };
 
   return (
     <ScrollAnimationWrapper animationClassName="animate-fade-in-up">
@@ -328,105 +321,98 @@ ${aiGeneratedIdeas ? `\n\nAI Suggested Ideas (for reference):\n${aiGeneratedIdea
   );
 }
 
-function ClientProjectsView() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let loadedProjects: Project[] = PROJECTS_DATA.map(p => {
-        const images = (p.images && p.images.length > 0) 
-          ? p.images 
-          : (p.imageUrl ? [{ url: p.imageUrl, hint: p.imageHint || 'project image' }] : [{ url: 'https://placehold.co/800x450.png', hint: 'project placeholder' }]);
-        const { imageUrl, imageHint, ...restOfP } = p;
-        return {
-          ...restOfP,
-          images,
-          showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-          showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-        };
-    });
-
-    try {
-      const storedProjectsString = localStorage.getItem(LOCALSTORAGE_PROJECTS_KEY);
-      if (storedProjectsString) {
-        const storedProjects: Project[] = JSON.parse(storedProjectsString);
-        
-        if (Array.isArray(storedProjects)) {
-           const projectsWithMigrationAndDefaults = storedProjects.map(p => {
-              let currentImages: ProjectImage[] = p.images || [];
-              if (p.imageUrl && (!p.images || p.images.length === 0)) {
-                  currentImages = [{ url: p.imageUrl, hint: p.imageHint || 'migrated image' }];
-              }
-              if (currentImages.length === 0) {
-                  currentImages = [{ url: 'https://placehold.co/800x450.png', hint: 'project placeholder' }];
-              }
-              const { imageUrl, imageHint, ...restOfP } = p;
-              return {
-                ...restOfP,
-                images: currentImages,
-                showLiveUrlButton: p.showLiveUrlButton === undefined ? true : p.showLiveUrlButton,
-                showSourceUrlButton: p.showSourceUrlButton === undefined ? true : p.showSourceUrlButton,
-              };
-          });
-
-          if (projectsWithMigrationAndDefaults.length > 0 && projectsWithMigrationAndDefaults.every(p => typeof p.id === 'string')) {
-             loadedProjects = projectsWithMigrationAndDefaults;
-          } else if (projectsWithMigrationAndDefaults.length === 0) {
-            loadedProjects = []; 
-          }
-        } else {
-          console.warn("Stored projects data is not an array. Using default projects.");
-        }
-      }
-    } catch (error) {
-      console.error("Error loading projects from localStorage. Using default projects:", error);
-    }
-    setProjects(loadedProjects);
-    setIsLoading(false);
-  }, []);
-
-  if (isLoading) {
+function LoadingSkeleton() {
     return (
-      <Container className="py-16 md:py-24 text-center">
-        <p className="text-muted-foreground">Loading projects...</p>
-      </Container>
+        <>
+            <Header navItems={[]} siteName="Loading..." />
+            <main className="flex-grow">
+                <section id="projects-gallery" className="py-16 md:py-24 bg-secondary/10">
+                    <Container>
+                        <Skeleton className="h-12 w-1/2 mx-auto mb-6"/>
+                        <Skeleton className="h-6 w-3/4 mx-auto mb-16"/>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                            {[...Array(3)].map((_, i) => (
+                                <Card key={i} className="h-full flex flex-col">
+                                    <Skeleton className="w-full aspect-video" />
+                                    <CardHeader>
+                                        <Skeleton className="h-8 w-3/4 mb-2"/>
+                                        <Skeleton className="h-5 w-full"/>
+                                        <Skeleton className="h-5 w-2/3"/>
+                                    </CardHeader>
+                                    <CardContent className="flex-grow">
+                                        <div className="flex flex-wrap gap-2 mb-4">
+                                            <Skeleton className="h-6 w-20 rounded-full"/>
+                                            <Skeleton className="h-6 w-24 rounded-full"/>
+                                        </div>
+                                    </CardContent>
+                                    <CardFooter>
+                                        <Skeleton className="h-10 w-full"/>
+                                    </CardFooter>
+                                </Card>
+                            ))}
+                        </div>
+                    </Container>
+                </section>
+            </main>
+            <Footer contactInfo={{email: "", whatsappNumber: "", location: "", socials: []}} />
+        </>
     );
-  }
-
-  return (
-    <section id="projects-gallery" className="py-16 md:py-24 bg-secondary/10">
-      <Container>
-        <ScrollAnimationWrapper>
-          <h2 className="text-4xl md:text-5xl font-headline font-bold text-center mb-12">
-            Project <span className="text-primary">Gallery</span>
-          </h2>
-          <p className="text-center text-lg text-muted-foreground max-w-2xl mx-auto mb-16">
-            Browse through a collection of my work. Click on any project to see more details.
-          </p>
-        </ScrollAnimationWrapper>
-
-        {projects.length > 0 ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-center text-muted-foreground text-lg">No projects available at the moment. Check back soon!</p>
-        )}
-      </Container>
-    </section>
-  );
 }
 
 export default function ProjectsPage() {
+  const [dbData, setDbData] = useState<DbData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const response = await fetch('/api/content');
+        if (!response.ok) {
+          throw new Error('Failed to fetch project data');
+        }
+        const data: DbData = await response.json();
+        setDbData(data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  if (isLoading || !dbData) {
+    return <LoadingSkeleton />;
+  }
+
   return (
     <>
-      <Header />
+      <Header navItems={dbData.navigation} siteName={dbData.siteInfo.websiteName} />
       <main className="flex-grow">
-        <ClientProjectsView />
+        <section id="projects-gallery" className="py-16 md:py-24 bg-secondary/10">
+          <Container>
+            <ScrollAnimationWrapper>
+              <h2 className="text-4xl md:text-5xl font-headline font-bold text-center mb-12">
+                Project <span className="text-primary">Gallery</span>
+              </h2>
+              <p className="text-center text-lg text-muted-foreground max-w-2xl mx-auto mb-16">
+                Browse through a collection of my work. Click on any project to see more details.
+              </p>
+            </ScrollAnimationWrapper>
+
+            {dbData.projects.length > 0 ? (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {dbData.projects.map((project) => (
+                  <ProjectCard key={project.id} project={project} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-center text-muted-foreground text-lg">No projects available at the moment. Check back soon!</p>
+            )}
+          </Container>
+        </section>
       </main>
-      <Footer />
+      <Footer contactInfo={dbData.contact} />
     </>
   );
 }

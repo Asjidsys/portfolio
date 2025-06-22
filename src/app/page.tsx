@@ -1,37 +1,36 @@
 
-"use client";
-
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
 import { HeroSection } from '@/components/sections/HeroSection';
-import { ClientAboutSectionLoader } from '@/components/sections/ClientAboutSectionLoader';
-import { ClientServicesLoader } from '@/components/sections/ClientServicesLoader'; 
-import { ClientProjectsLoader } from '@/components/sections/ClientProjectsLoader';
+import { AboutSection } from '@/components/sections/AboutSection';
+import { ServicesSection } from '@/components/sections/ServicesSection';
+import { ProjectsSection } from '@/components/sections/ProjectsSection';
 import { TestimonialsSection } from '@/components/sections/TestimonialsSection';
 import { AIProjectIdeaGeneratorSection } from '@/components/sections/AIProjectIdeaGeneratorSection';
 import { AISkillExplainerSection } from '@/components/sections/AISkillExplainerSection';
 import { AIGraphicDesignToolSection } from '@/components/sections/AIGraphicDesignToolSection';
 import { ContactSection } from '@/components/sections/ContactSection';
-import { TESTIMONIALS_DATA, ATIF_PORTFOLIO_DESCRIPTION } from '@/data/constants';
+import { ATIF_PORTFOLIO_DESCRIPTION } from '@/data/constants';
+import { readDb } from '@/lib/db';
 
-export default function Home() {
+export default async function Home() {
+  const db = await readDb();
+
   return (
     <>
-      <Header />
+      <Header navItems={db.navigation} siteName={db.siteInfo.websiteName} />
       <main className="flex-grow">
         <HeroSection />
-        <ClientAboutSectionLoader />
-        <ClientServicesLoader /> 
-        <ClientProjectsLoader sectionId="projects" title="My Creations" description="Here's a selection of projects that showcase my skills and passion for building innovative solutions. Each project reflects my commitment to quality and user-centric design." />
-        <TestimonialsSection testimonials={TESTIMONIALS_DATA} />
+        <AboutSection content={db.about} />
+        <ServicesSection services={db.services} />
+        <ProjectsSection projects={db.projects.slice(0, 3)} />
+        <TestimonialsSection testimonials={db.testimonials} />
         <AIProjectIdeaGeneratorSection atifPortfolioDescription={ATIF_PORTFOLIO_DESCRIPTION} />
         <AISkillExplainerSection atifPortfolioDescription={ATIF_PORTFOLIO_DESCRIPTION} />
         <AIGraphicDesignToolSection atifPortfolioDescription={ATIF_PORTFOLIO_DESCRIPTION} />
-        <ContactSection />
+        <ContactSection contactInfo={db.contact} />
       </main>
-      <Footer />
+      <Footer contactInfo={db.contact} />
     </>
   );
 }
-
-    

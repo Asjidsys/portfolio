@@ -1,8 +1,8 @@
+
 "use client";
 
-import { useState, useEffect } from 'react';
 import { Container } from '@/components/shared/Container';
-import { CONTACT_INFO, LOCALSTORAGE_CONTACT_KEY, type ContactDetails, type SocialPlatform } from '@/data/constants';
+import { type ContactDetails, type SocialPlatform } from '@/data/constants';
 import { Github, Linkedin, Twitter, Instagram, Facebook, Youtube, Link as LinkIcon, type LucideIcon } from 'lucide-react';
 
 const iconMap: Record<SocialPlatform, LucideIcon> = {
@@ -15,23 +15,11 @@ const iconMap: Record<SocialPlatform, LucideIcon> = {
   Other: LinkIcon,
 };
 
-export function Footer() {
-  const [contactInfo, setContactInfo] = useState<ContactDetails>(CONTACT_INFO);
+interface FooterProps {
+  contactInfo: ContactDetails;
+}
 
-  useEffect(() => {
-    try {
-      const storedContactInfo = localStorage.getItem(LOCALSTORAGE_CONTACT_KEY);
-      if (storedContactInfo) {
-        const parsedInfo = JSON.parse(storedContactInfo);
-        // Basic validation
-        if (parsedInfo && Array.isArray(parsedInfo.socials)) {
-          setContactInfo(parsedInfo);
-        }
-      }
-    } catch (error) {
-      console.error("Error loading contact info from localStorage for Footer:", error);
-    }
-  }, []);
+export function Footer({ contactInfo }: FooterProps) {
 
   return (
     <footer className="border-t border-border/40 bg-background">

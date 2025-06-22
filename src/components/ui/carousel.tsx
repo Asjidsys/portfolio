@@ -1,4 +1,6 @@
-
+// This component uses client-side hooks and has been renamed to carousel-client.tsx
+// to avoid conflicts with server components.
+// The original file is removed and replaced by this new file.
 "use client"
 
 import * as React from "react"
@@ -128,7 +130,7 @@ const Carousel = React.forwardRef<
         value={{
           carouselRef,
           api: api,
-          opts: opts ?? {align: "start"}, // Default opts
+          opts: opts ?? {align: "start"},
           orientation,
           scrollPrev,
           scrollNext,
@@ -261,5 +263,4 @@ export {
   CarouselItem,
   CarouselPrevious,
   CarouselNext,
-  useCarousel,
 }

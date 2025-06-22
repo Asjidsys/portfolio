@@ -1,28 +1,39 @@
 
 import type { Metadata } from 'next';
 import './globals.css';
-// import { Toaster } from "@/components/ui/toaster"; // Original Toaster import
-import { SiteInfoProvider } from '@/components/shared/SiteInfoProvider';
-import { DynamicMetadata } from '@/components/shared/DynamicMetadata';
-import { ClientOnlyToaster } from '@/components/shared/ClientOnlyToaster'; // Import new component
+import { ClientOnlyToaster } from '@/components/shared/ClientOnlyToaster';
+import { readDb } from '@/lib/db';
 
-// This remains the static/default metadata
-export const metadata: Metadata = {
-  title: "Atif's Universe", // This will be the fallback
-  description: "Portfolio of Atif - Full-Stack Developer & UI/UX Enthusiast", // Fallback
-  openGraph: {
-    title: "Atif's Universe - Portfolio",
-    description: "Portfolio of Atif - Full-Stack Developer & UI/UX Enthusiast",
-    images: [{ url: 'https://placehold.co/1200x630.png', width: 1200, height: 630 }], // Default OG image
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: "Atif's Universe - Portfolio",
-    description: "Portfolio of Atif - Full-Stack Developer & UI/UX Enthusiast",
-    images: ['https://placehold.co/1200x630.png'], // Default Twitter image
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  try {
+    const { siteInfo } = await readDb();
+    const defaultOgImage = 'https://placehold.co/1200x630.png';
+    const ogImageUrl = siteInfo.ogImageUrl || defaultOgImage;
+
+    return {
+      title: siteInfo.defaultSeoTitle,
+      description: siteInfo.defaultSeoDescription,
+      openGraph: {
+        title: siteInfo.defaultSeoTitle,
+        description: siteInfo.defaultSeoDescription,
+        images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+        type: 'website',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: siteInfo.defaultSeoTitle,
+        description: siteInfo.defaultSeoDescription,
+        images: [ogImageUrl],
+      },
+    };
+  } catch (error) {
+    console.error("Failed to generate metadata from db.json, using fallback.", error);
+    return {
+      title: "Atif's Universe - Portfolio",
+      description: "Portfolio of Atif - Full-Stack Developer & UI/UX Enthusiast",
+    };
+  }
+}
 
 export default function RootLayout({
   children,
@@ -43,11 +54,8 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased min-h-screen flex flex-col">
-        <SiteInfoProvider> {/* Wrap with the provider */}
-          <DynamicMetadata /> {/* Add component to manage dynamic tags */}
-          {children}
-          <ClientOnlyToaster /> {/* Use the client-only wrapper for Toaster */}
-        </SiteInfoProvider>
+        {children}
+        <ClientOnlyToaster />
       </body>
     </html>
   );

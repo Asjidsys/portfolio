@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Container } from '@/components/shared/Container';
 import { ScrollAnimationWrapper } from '@/components/shared/ScrollAnimationWrapper';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sendInquiryEmails } from '@/app/actions/send-inquiry-email';
 import { summarizeSingleMessage } from '@/ai/flows/summarize-single-message-flow'; 
 import { Send, Mail, MapPin, MessageSquare, Sparkles, Github, Linkedin, Twitter, Instagram, Facebook, Youtube, Link as LinkIcon, type LucideIcon } from 'lucide-react';
-import { LOCALSTORAGE_MESSAGES_KEY, type AdminMessage, CONTACT_INFO, LOCALSTORAGE_CONTACT_KEY, type ContactDetails, type SocialPlatform, type SocialLink } from '@/data/constants';
+import { LOCALSTORAGE_MESSAGES_KEY, type AdminMessage, type ContactDetails, type SocialPlatform } from '@/data/constants';
 
 const iconMap: Record<SocialPlatform, LucideIcon> = {
   Github,
@@ -24,26 +24,14 @@ const iconMap: Record<SocialPlatform, LucideIcon> = {
   Other: LinkIcon,
 };
 
-export function ContactSection() {
+interface ContactSectionProps {
+  contactInfo: ContactDetails;
+}
+
+export function ContactSection({ contactInfo }: ContactSectionProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [currentContactInfo, setCurrentContactInfo] = useState<ContactDetails>(CONTACT_INFO);
-
-  useEffect(() => {
-    try {
-      const storedContactInfo = localStorage.getItem(LOCALSTORAGE_CONTACT_KEY);
-      if (storedContactInfo) {
-        const parsedInfo: ContactDetails = JSON.parse(storedContactInfo);
-        if (parsedInfo && parsedInfo.email && parsedInfo.socials) {
-          setCurrentContactInfo(parsedInfo);
-        }
-      }
-    } catch (error) {
-      console.error("Error parsing contact info from localStorage for ContactSection", error);
-    }
-  }, []);
-
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -73,6 +61,7 @@ export function ContactSection() {
       messageSummary: messageSummaryForEmail, 
     };
 
+    // Note: still saves to localStorage for admin panel viewing.
     const originalMessageForAdminPanel: AdminMessage = {
       id: `contact-${Date.now()}`,
       name: formData.name,
@@ -83,8 +72,7 @@ export function ContactSection() {
     try {
       const storedMessages = localStorage.getItem(LOCALSTORAGE_MESSAGES_KEY);
       const messages: AdminMessage[] = storedMessages ? JSON.parse(storedMessages) : [];
-      messages.push(originalMessageForAdminPanel); 
-      messages.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()); 
+      messages.unshift(originalMessageForAdminPanel);
       localStorage.setItem(LOCALSTORAGE_MESSAGES_KEY, JSON.stringify(messages));
     } catch (error) {
       console.error('Error saving contact message to localStorage:', error);
@@ -99,24 +87,8 @@ export function ContactSection() {
       });
       setFormData({ name: '', email: '', message: '' }); 
 
-      if (emailResult.adminEmailFailed && emailResult.originalInquiryData) {
+      if (emailResult.adminEmailFailed) {
         console.warn("Admin email failed to send for general contact. Details:", emailResult.adminEmailError);
-        const failureMessage: AdminMessage = {
-          id: `email-fail-${Date.now()}`,
-          name: "SYSTEM ALERT - Email Failure",
-          email: "N/A",
-          message: `Failed to send admin notification for an inquiry.\nType: General Contact\nFrom: ${emailResult.originalInquiryData.name} (${emailResult.originalInquiryData.email})\nOriginal Message: ${emailResult.originalInquiryData.message}\nAI Summary: ${emailResult.originalInquiryData.messageSummary || 'N/A'}\nError: ${emailResult.adminEmailError}`,
-          receivedAt: new Date().toISOString(),
-        };
-        try {
-          const storedMessages = localStorage.getItem(LOCALSTORAGE_MESSAGES_KEY);
-          const messages: AdminMessage[] = storedMessages ? JSON.parse(storedMessages) : [];
-          messages.push(failureMessage);
-          messages.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
-          localStorage.setItem(LOCALSTORAGE_MESSAGES_KEY, JSON.stringify(messages));
-        } catch (localError) {
-          console.error('Error saving email failure message to localStorage:', localError);
-        }
       }
     } else {
       toast({
@@ -147,26 +119,26 @@ export function ContactSection() {
               
               <div className="flex items-start space-x-4">
                 <Mail className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
-                <a href={`mailto:${currentContactInfo.email}`} className="text-muted-foreground hover:text-primary transition-colors">
-                  {currentContactInfo.email}
+                <a href={`mailto:${contactInfo.email}`} className="text-muted-foreground hover:text-primary transition-colors">
+                  {contactInfo.email}
                 </a>
               </div>
               <div className="flex items-start space-x-4">
                 <MessageSquare className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
-                <a href={`https://wa.me/${currentContactInfo.whatsappNumber.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
-                  WhatsApp: {currentContactInfo.whatsappNumber}
+                <a href={`https://wa.me/${contactInfo.whatsappNumber.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+                  WhatsApp: {contactInfo.whatsappNumber}
                 </a>
               </div>
               <div className="flex items-start space-x-4">
                 <MapPin className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
-                <p className="text-muted-foreground">{currentContactInfo.location}</p>
+                <p className="text-muted-foreground">{contactInfo.location}</p>
               </div>
 
-              {currentContactInfo.socials.length > 0 && (
+              {contactInfo.socials.length > 0 && (
                 <div className="pt-6 border-t border-border">
                   <h4 className="text-xl font-semibold text-foreground mb-4">Find me on</h4>
                   <div className="flex flex-wrap gap-4">
-                    {currentContactInfo.socials.map(social => {
+                    {contactInfo.socials.map(social => {
                       const Icon = iconMap[social.platform] || LinkIcon;
                       return (
                         <a 

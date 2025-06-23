@@ -1,3 +1,4 @@
+
 #!/bin/bash
 
 # Deployment Script for Atif's Universe Portfolio
@@ -32,18 +33,20 @@ if [ "$AUTO_PULL_GIT" = true ] ; then
   git checkout $GIT_BRANCH
   git reset --hard origin/$GIT_BRANCH
 
-  echo "🧹 Cleaning untracked files and directories..."
-  git clean -fdx  # Remove untracked files (-f for force, -d for directories, -x to ignore .gitignore rules - use with care if you have intentionally untracked files you want to keep)
-  # If you want to be less aggressive, you might use:
-  # git clean -fd # This respects .gitignore
+  echo "🧹 Cleaning untracked files and directories (git clean)..."
+  git clean -fdx
 else
   echo "ℹ️ Skipping Git operations. Ensure the latest code is already on the server."
 fi
 
+# --- Explicitly remove .next directory for a completely clean build ---
+echo "🧹 Explicitly removing existing .next directory..."
+rm -rf .next
+
 # --- Install Dependencies ---
 echo "📦 Installing/updating dependencies (production)..."
 # If you use npm:
-npm install --production # or npm install --omit=dev
+npm install --omit=dev # Modern equivalent of --production
 # If you use yarn (uncomment the line below and comment out the npm line):
 # yarn install --production
 
@@ -60,7 +63,7 @@ npm run build
 echo "🔄 Managing application with PM2..."
 if pm2 list | grep -q "$PM2_APP_NAME"; then
   echo "↪️ Application '$PM2_APP_NAME' is already running. Restarting..."
-  pm2 restart $PM2_APP_NAME
+  pm2 restart $PM2_APP_NAME --update-env # Added --update-env to ensure .env changes are picked up
 else
   echo "▶️ Application '$PM2_APP_NAME' not found. Starting..."
   # The `npm run start` script (usually `next start`) will be used.

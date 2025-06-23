@@ -52,17 +52,18 @@ Welcome to Atif's Universe, a dynamic and feature-rich personal portfolio websit
 
 *   Access the admin panel at `/donotentermetowebsitepotfolio`.
 *   Default secret key: `ilovegfxm` (It is strongly recommended to change this in `src/app/donotentermetowebsitepotfolio/page.tsx` for production).
-*   Content is managed via the admin panel and primarily saved to your browser's localStorage. See the [Deployment Guide](./DEPLOYMENT_GUIDE.md) for making these changes live for all users.
+*   Content is managed via the admin panel and saved directly to the server's `db.json` file.
 
-## Deployment
+## Deployment and Workflow
 
-For detailed instructions on deploying this application to a server, please refer to the [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) file.
+For comprehensive instructions on local development (including with Laragon), version control with Git, and deploying this application to a production server, please refer to the new **[Full Deployment & Workflow Guide](./DEPLOYMENT_GUIDE.md)**.
 
-This guide covers:
-*   Environment variable setup (using the `/app-config-and-deployment-interface` page or manually).
-*   Building and running the application in production.
-*   Content management workflow for making admin panel changes live.
-*   Configuring email and AI features.
+The guide covers:
+*   Local setup for Windows (with Laragon) and other operating systems.
+*   Initializing a Git repository and pushing to GitHub.
+*   Production deployment steps using PM2 and Nginx.
+*   Using the provided `deploy.sh` script for automated deployments.
+*   Environment variable configuration.
 
 ## Project Structure
 

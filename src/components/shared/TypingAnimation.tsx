@@ -23,27 +23,28 @@ export function TypingAnimation({
   const [charIndex, setCharIndex] = useState(0);
   const [currentText, setCurrentText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
-  const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hasMounted || !texts || texts.length === 0) return;
+    if (!texts || texts.length === 0) return;
 
     const handleTyping = () => {
       const fullText = texts[textIndex];
+
       if (isDeleting) {
+        // We are deleting
         setCurrentText(fullText.substring(0, charIndex - 1));
-        setCharIndex(charIndex - 1);
-        if (charIndex -1 === 0) {
+        setCharIndex((prev) => prev - 1);
+
+        if (charIndex - 1 === 0) {
           setIsDeleting(false);
-          setTextIndex((prevIndex) => (prevIndex + 1) % texts.length);
+          setTextIndex((prev) => (prev + 1) % texts.length);
         }
       } else {
+        // We are typing
         setCurrentText(fullText.substring(0, charIndex + 1));
-        setCharIndex(charIndex + 1);
+        setCharIndex((prev) => prev + 1);
+        
+        // When done typing, wait, then start deleting
         if (charIndex + 1 === fullText.length) {
           setTimeout(() => setIsDeleting(true), pauseDuration);
         }
@@ -51,18 +52,13 @@ export function TypingAnimation({
     };
 
     const timer = setTimeout(handleTyping, isDeleting ? deletingSpeed : typingSpeed);
-    return () => clearTimeout(timer);
-  }, [charIndex, isDeleting, textIndex, texts, typingSpeed, deletingSpeed, pauseDuration, hasMounted]);
 
-  if (!hasMounted) {
-    // Render nothing on the server and initial client render.
-    // This is the safest way to prevent this component from causing hydration errors.
-    return null;
-  }
+    return () => clearTimeout(timer);
+  }, [charIndex, isDeleting, textIndex, texts, typingSpeed, deletingSpeed, pauseDuration]);
 
   return (
     <span className={cn("inline-block border-r-2 border-primary animate-pulse", className)}>
-      {currentText || '\u00A0'} {/* Render non-breaking space if currentText is empty to prevent collapse */}
+      {currentText || '\u00A0'} {/* Render non-breaking space if empty to prevent layout shift */}
     </span>
   );
 }

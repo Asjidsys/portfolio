@@ -45,7 +45,7 @@
       "images": [
         {
           "id": "p1-img1",
-          "url": "/uploads/1750678032761-Untitled_design_(1).png",
+          "url": "/uploads/1755425440119-channels4_profile-removebg-preview.png",
           "hint": "online shopping store"
         },
         {
@@ -54,9 +54,9 @@
           "hint": "product page e-commerce"
         },
         {
-          "id": "p1-img3",
-          "url": "https://placehold.co/800x450.png",
-          "hint": "checkout process secure"
+          "id": "img-1755425360787",
+          "url": "/uploads/1755425450674-Razor_3D_(1).png",
+          "hint": "new image"
         }
       ],
       "tags": [
@@ -175,7 +175,7 @@
   "navigation": [
     {
       "name": "Home",
-      "href": "/#hero"
+      "href": "/"
     },
     {
       "name": "About",
@@ -207,7 +207,7 @@
     }
   ],
   "contact": {
-    "email": "atif.codes@example.com",
+    "email": "atif.codes@exa,mvfd.gg",
     "whatsappNumber": "15551234567",
     "location": "Cyberjaya, Malaysia",
     "socials": [

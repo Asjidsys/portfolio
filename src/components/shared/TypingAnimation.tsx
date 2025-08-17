@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 interface TypingAnimationProps {
@@ -19,46 +19,53 @@ export function TypingAnimation({
   pauseDuration = 1500,
   className,
 }: TypingAnimationProps) {
-  const [textIndex, setTextIndex] = useState(0);
-  const [charIndex, setCharIndex] = useState(0);
   const [currentText, setCurrentText] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
+  const textIndex = useRef(0);
+  const charIndex = useRef(0);
+  const isDeleting = useRef(false);
+  const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
-    if (!texts || texts.length === 0) return;
+    setHasMounted(true);
+  }, []);
+  
+  useEffect(() => {
+    if (!hasMounted || !texts || texts.length === 0) return;
 
     const handleTyping = () => {
-      const fullText = texts[textIndex];
+      const fullText = texts[textIndex.current];
 
-      if (isDeleting) {
+      if (isDeleting.current) {
         // We are deleting
-        setCurrentText(fullText.substring(0, charIndex - 1));
-        setCharIndex((prev) => prev - 1);
-
-        if (charIndex - 1 === 0) {
-          setIsDeleting(false);
-          setTextIndex((prev) => (prev + 1) % texts.length);
+        charIndex.current -= 1;
+        setCurrentText(fullText.substring(0, charIndex.current));
+        
+        if (charIndex.current === 0) {
+          isDeleting.current = false;
+          textIndex.current = (textIndex.current + 1) % texts.length;
         }
       } else {
         // We are typing
-        setCurrentText(fullText.substring(0, charIndex + 1));
-        setCharIndex((prev) => prev + 1);
+        charIndex.current += 1;
+        setCurrentText(fullText.substring(0, charIndex.current));
         
         // When done typing, wait, then start deleting
-        if (charIndex + 1 === fullText.length) {
-          setTimeout(() => setIsDeleting(true), pauseDuration);
+        if (charIndex.current === fullText.length) {
+          setTimeout(() => {
+            isDeleting.current = true;
+          }, pauseDuration);
         }
       }
     };
 
-    const timer = setTimeout(handleTyping, isDeleting ? deletingSpeed : typingSpeed);
+    const timer = setTimeout(handleTyping, isDeleting.current ? deletingSpeed : typingSpeed);
 
     return () => clearTimeout(timer);
-  }, [charIndex, isDeleting, textIndex, texts, typingSpeed, deletingSpeed, pauseDuration]);
+  }, [currentText, hasMounted, texts, typingSpeed, deletingSpeed, pauseDuration]);
 
   return (
     <span className={cn("inline-block border-r-2 border-primary animate-pulse", className)}>
-      {currentText || '\u00A0'} {/* Render non-breaking space if empty to prevent layout shift */}
+      {currentText || '\u00A0'} {/* Render non-breaking space if empty */}
     </span>
   );
 }

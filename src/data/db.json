@@ -6,15 +6,15 @@
     "ogImageUrl": "https://placehold.co/1200x630.png"
   },
   "about": {
-    "text": "Atif is a versatile Full-Stack Developer, UI/UX enthusiast, and Professional Graphics Designer with a passion",
-    "imageUrl": "/uploads/1750677952120-04-Hard-Work-Quotes-Work-hard-in-silence-let-success-make-the-noise-1-1024x878.png",
+    "text": "I'm Atif, a versatile Full-Stack Developer driven by a passion for crafting exceptional user experiences. My expertise spans both front-end and back-end development, complemented by a strong foundation in UI/UX Design principles. As a Professional Graphics Designer and creative thinker, I bring a unique visual perspective to every project. Currently operating as a Freelancer, I'm dedicated to delivering innovative and effective solutions that meet your specific needs.",
+    "imageUrl": "/uploads/1755424310007-assets_task_01k2jx3d67e6d9zzrccwg3efgf_1755128674_img_0.webp",
     "imageHint": "professional portrait"
   },
   "services": [
     {
       "id": "service-1",
       "title": "Web ",
-      "description": "bvhg",
+      "description": "hmm",
       "iconName": "Palette"
     },
     {
@@ -175,7 +175,7 @@
   "navigation": [
     {
       "name": "Home",
-      "href": "/"
+      "href": "/#hero"
     },
     {
       "name": "About",

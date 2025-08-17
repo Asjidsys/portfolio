@@ -63,9 +63,15 @@ export function TypingAnimation({
     return () => clearTimeout(timer);
   }, [currentText, hasMounted, texts, typingSpeed, deletingSpeed, pauseDuration]);
 
+  // Render a non-breaking space as a placeholder to prevent layout shifts and hydration errors
+  if (!hasMounted) {
+    return <span className={cn("relative", className)}>{'\u00A0'}</span>;
+  }
+
   return (
-    <span className={cn("inline-block border-r-2 border-primary animate-pulse", className)}>
-      {currentText || '\u00A0'} {/* Render non-breaking space if empty */}
+    <span className={cn("relative", className)}>
+      {currentText || '\u00A0'}
+      <span className="absolute right-[-2px] top-0 bottom-0 inline-block w-[2px] bg-primary animate-cursor-blink"></span>
     </span>
   );
 }

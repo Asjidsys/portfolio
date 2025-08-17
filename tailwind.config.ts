@@ -109,6 +109,10 @@ export default {
         'text-glow': {
           '0%, 100%': { textShadow: '0 0 1px hsl(var(--primary)), 0 0 2px hsl(var(--primary))' }, // Reduced glow
           '50%': { textShadow: '0 0 2px hsl(var(--primary)), 0 0 3px hsl(var(--primary))' }, // Reduced glow
+        },
+        'cursor-blink': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0' },
         }
       },
       animation: {
@@ -117,6 +121,7 @@ export default {
         'fade-in-up': 'fade-in-up 0.8s cubic-bezier(0.215, 0.61, 0.355, 1) forwards',
         'fade-in': 'fade-in 0.8s ease-out forwards',
         'text-glow': 'text-glow 2.5s ease-in-out infinite alternate', // Slightly adjusted timing
+        'cursor-blink': 'cursor-blink 0.7s infinite',
       },
     },
   },

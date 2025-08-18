@@ -25,20 +25,15 @@ Welcome to Atif's Universe, a dynamic and feature-rich personal portfolio websit
 
 ### 2. Quick Start (Local Development)
 
-1.  **Clone the repository:**
-    ```bash
-    git clone <repository-url>
-    cd <project-directory>
-    ```
+1.  **Get the Project Files:**
+    *   Obtain the project files and place them in your desired directory.
 2.  **Install dependencies:**
-    ```bash
-    npm install
-    # or
-    yarn install
-    ```
+    *   Open a terminal in the project's root directory.
+    *   Run `npm install` or `yarn install`.
 3.  **Set up Environment Variables:**
     *   The application uses a `.env` file for configuration (API keys, SMTP settings).
-    *   Run `npm run dev` and navigate to `http://localhost:9002/app-config-and-deployment-interface` in your browser. This page will help you generate the content for your `.env` file. (Note: Port 9002 is the dev server default for this project).
+    *   Run `npm run dev`. The application will start on port 9002 by default.
+    *   Navigate to `http://localhost:9002/app-config-and-deployment-interface` in your browser. This page will help you generate the content for your `.env` file.
     *   Create a `.env` file in the project root and paste the generated content into it.
     *   **Key variables to set:** `GOOGLE_API_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `EMAIL_FROM`, `ADMIN_EMAIL`, `SYSTEM_ALERT_EMAILS`.
 4.  **Run the development server:**
@@ -46,7 +41,6 @@ Welcome to Atif's Universe, a dynamic and feature-rich personal portfolio websit
     npm run dev
     ```
     The application will be available at `http://localhost:9002`.
-    The Genkit development server (for AI flows) can be run separately if needed: `npm run genkit:dev`.
 
 ### 3. Admin Panel
 
@@ -56,11 +50,10 @@ Welcome to Atif's Universe, a dynamic and feature-rich personal portfolio websit
 
 ## Deployment and Workflow
 
-For comprehensive instructions on local development (including with Laragon), version control with Git, and deploying this application to a production server, please refer to the new **[Full Deployment & Workflow Guide](./DEPLOYMENT_GUIDE.md)**.
+For comprehensive instructions on local development (including with Laragon) and deploying this application to a production server, please refer to the **[Full Deployment & Workflow Guide](./DEPLOYMENT_GUIDE.md)**.
 
 The guide covers:
 *   Local setup for Windows (with Laragon) and other operating systems.
-*   Initializing a Git repository and pushing to GitHub.
 *   Production deployment steps using PM2 and Nginx.
 *   Using the provided `deploy.sh` script for automated deployments.
 *   Environment variable configuration.

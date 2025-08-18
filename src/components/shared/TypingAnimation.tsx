@@ -23,45 +23,60 @@ export function TypingAnimation({
   const textIndex = useRef(0);
   const charIndex = useRef(0);
   const isDeleting = useRef(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
     setHasMounted(true);
   }, []);
-  
+
   useEffect(() => {
     if (!hasMounted || !texts || texts.length === 0) return;
 
     const handleTyping = () => {
       const fullText = texts[textIndex.current];
+      let newText = '';
+      let nextTimeout = isDeleting.current ? deletingSpeed : typingSpeed;
 
       if (isDeleting.current) {
-        // We are deleting
-        charIndex.current -= 1;
-        setCurrentText(fullText.substring(0, charIndex.current));
-        
-        if (charIndex.current === 0) {
+        // Deleting
+        if (charIndex.current > 0) {
+          charIndex.current -= 1;
+          newText = fullText.substring(0, charIndex.current);
+        } else {
+          // Finished deleting
           isDeleting.current = false;
           textIndex.current = (textIndex.current + 1) % texts.length;
         }
       } else {
-        // We are typing
-        charIndex.current += 1;
-        setCurrentText(fullText.substring(0, charIndex.current));
-        
-        // When done typing, wait, then start deleting
-        if (charIndex.current === fullText.length) {
-          setTimeout(() => {
-            isDeleting.current = true;
-          }, pauseDuration);
+        // Typing
+        if (charIndex.current < fullText.length) {
+          charIndex.current += 1;
+          newText = fullText.substring(0, charIndex.current);
+        } else {
+          // Finished typing, pause then start deleting
+          isDeleting.current = true;
+          newText = fullText;
+          nextTimeout = pauseDuration;
         }
       }
+
+      setCurrentText(newText);
+      timeoutRef.current = setTimeout(handleTyping, nextTimeout);
     };
 
-    const timer = setTimeout(handleTyping, isDeleting.current ? deletingSpeed : typingSpeed);
-
-    return () => clearTimeout(timer);
-  }, [currentText, hasMounted, texts, typingSpeed, deletingSpeed, pauseDuration]);
+    // Start the animation
+    if (timeoutRef.current === null) {
+      timeoutRef.current = setTimeout(handleTyping, typingSpeed);
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [hasMounted, texts, typingSpeed, deletingSpeed, pauseDuration]);
 
   // Render a non-breaking space as a placeholder to prevent layout shifts and hydration errors
   if (!hasMounted) {
